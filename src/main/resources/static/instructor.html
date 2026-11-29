@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DojoManager - Instructor</title><link rel="stylesheet" href="/css/style.css"></head>
+<body>
+<header><h1>🥋 DojoManager · Instructor</h1><span><span id="who"></span> <button class="sec" style="padding:6px 10px;margin-left:8px" onclick="logout()">Salir</button></span></header>
+<main>
+<div class="tabs">
+  <button class="active" data-t="t1">Asistencia</button>
+  <button data-t="t2">Exámenes de grado</button>
+  <button data-t="t3">Alumnos</button>
+</div>
+
+<section id="t1">
+  <div class="card"><h2>Nueva clase</h2>
+    <div class="row">
+      <div><label>Fecha</label><input type="date" id="cf"></div>
+      <div><label>Hora</label><input type="time" id="ch" value="18:00"></div>
+      <div><label>Tema</label><input id="ct" placeholder="Ej: Kata básica"></div>
+    </div>
+    <div style="margin-top:10px"><button onclick="crearClase()">Crear clase</button></div>
+    <div id="m1" class="msg"></div>
+  </div>
+  <div class="card"><h2>Pasar asistencia</h2>
+    <label>Seleccione la clase</label><select id="claseSel" onchange="cargarAsistencia()"></select>
+    <div class="table-wrap"><table><thead><tr><th>Alumno</th><th>Estado</th></tr></thead><tbody id="asisBody"></tbody></table></div>
+    <div style="margin-top:10px" class="row"><button onclick="marcarTodos('PRESENTE')" class="sec">Todos presentes</button><button onclick="guardarAsistencia()">Guardar asistencia</button></div>
+    <div id="m2" class="msg"></div>
+  </div>
+</section>
+
+<section id="t2" hidden>
+  <div class="card"><h2>Programar examen de grado</h2>
+    <div class="row">
+      <div><label>Fecha del examen</label><input type="date" id="ef"></div>
+      <div><label>Cinturón aspirado</label><input id="ec" placeholder="Ej: Verde"></div>
+    </div>
+    <label>Alumnos candidatos</label><div id="cands" class="checks"></div>
+    <div style="margin-top:10px"><button onclick="programar()">Programar</button></div>
+    <div id="m3" class="msg"></div>
+  </div>
+  <div class="card"><h2>Exámenes</h2>
+    <div class="table-wrap"><table><thead><tr><th>Alumno</th><th>Cinturón</th><th>Fecha</th><th>Resultado</th><th>Nota</th><th></th></tr></thead><tbody id="exBody"></tbody></table></div>
+    <div id="m4" class="msg"></div>
+  </div>
+</section>
+
+<section id="t3" hidden>
+  <div class="card"><h2>Mis alumnos</h2>
+    <div class="table-wrap"><table><thead><tr><th>Nombre</th><th>Nacimiento</th><th>Cinturón</th></tr></thead><tbody id="alBody"></tbody></table></div>
+  </div>
+</section>
+</main>
+<script src="/js/common.js"></script>
+<script>
+guard('INSTRUCTOR');
+document.getElementById('who').textContent=localStorage.getItem('nombre');
+document.getElementById('cf').valueAsDate=new Date();
+let items=[], alumnos=[];
+
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('active',x===b));
+  ['t1','t2','t3'].forEach(id=>document.getElementById(id).hidden=id!==b.dataset.t);
+});
+
+async function cargarClases(sel){
+  const cs=await api('/api/instructor/clases');
+  const s=document.getElementById('claseSel');
+  s.innerHTML=cs.map(c=>`<option value="${c.id}">${esc(c.fecha)} ${esc(String(c.hora).slice(0,5))} - ${esc(c.tema||'')}</option>`).join('');
+  if(sel)s.value=sel;
+  if(cs.length)cargarAsistencia(); else document.getElementById('asisBody').innerHTML='';
+}
+async function crearClase(){
+  try{
+    const c=await api('/api/instructor/clases',{method:'POST',body:JSON.stringify({fecha:cf.value,hora:ch.value,tema:ct.value})});
+    msg('m1','Clase creada ✔');await cargarClases(c.id);
+  }catch(e){msg('m1',e.message,false);}
+}
+async function cargarAsistencia(){
+  const id=document.getElementById('claseSel').value;if(!id)return;
+  items=await api(`/api/instructor/clases/${id}/asistencia`);pintar();
+}
+function pintar(){
+  document.getElementById('asisBody').innerHTML=items.map((a,i)=>
+    `<tr><td>${esc(a.nombre)}</td><td><button class="tog ${a.estado}" onclick="toggle(${i})">${esc(ETQ[a.estado])}</button></td></tr>`).join('');
+}
+function toggle(i){items[i].estado=items[i].estado==='PRESENTE'?'AUSENTE':'PRESENTE';pintar();}
+function marcarTodos(e){items.forEach(a=>a.estado=e);pintar();}
+async function guardarAsistencia(){
+  const id=claseSel.value;
+  try{
+    await api(`/api/instructor/clases/${id}/asistencia`,{method:'POST',body:JSON.stringify(items.map(a=>({alumnoId:a.alumnoId,estado:a.estado})))});
+    msg('m2','Asistencia guardada ✔');
+  }catch(e){msg('m2',e.message,false);}
+}
+
+async function cargarAlumnos(){
+  alumnos=await api('/api/instructor/alumnos');
+  alBody.innerHTML=alumnos.map(a=>`<tr><td>${esc(a.nombre)}</td><td>${esc(a.fechaNacimiento||'')}</td><td>${esc(a.cinturonActual)}</td></tr>`).join('');
+  cands.innerHTML=alumnos.map(a=>`<label><input type="checkbox" value="${a.id}"> ${esc(a.nombre)} (${esc(a.cinturonActual)})</label>`).join('');
+}
+async function programar(){
+  const ids=[...document.querySelectorAll('#cands input:checked')].map(x=>Number(x.value));
+  try{
+    await api('/api/instructor/examenes',{method:'POST',body:JSON.stringify({alumnoIds:ids,cinturonAspirado:ec.value,fechaExamen:ef.value})});
+    msg('m3','Examen programado ✔');await cargarExamenes();
+  }catch(e){msg('m3',e.message,false);}
+}
+async function cargarExamenes(){
+  const ex=await api('/api/instructor/examenes');
+  exBody.innerHTML=ex.map(e=>`<tr><td>${esc(e.alumno)}</td><td>${esc(e.cinturonAspirado)}</td><td>${esc(e.fechaExamen)}</td>
+   <td><select id="r${e.id}">${['PENDIENTE','APROBADO','REPROBADO'].map(r=>`<option value="${r}" ${r===e.resultado?'selected':''}>${ETQ[r]}</option>`).join('')}</select></td>
+   <td><input id="n${e.id}" type="number" min="0" max="5" step="0.1" value="${e.calificacionTecnica??''}" style="width:80px"></td>
+   <td><button onclick="guardarRes(${e.id})">Guardar</button></td></tr>`).join('');
+}
+async function guardarRes(id){
+  const n=document.getElementById('n'+id).value;
+  try{
+    await api(`/api/instructor/examenes/${id}/resultado`,{method:'PUT',body:JSON.stringify({resultado:document.getElementById('r'+id).value,calificacionTecnica:n===''?null:Number(n)})});
+    msg('m4','Resultado guardado ✔ (si fue aprobado, el cinturón del alumno se actualizó)');await cargarAlumnos();await cargarExamenes();
+  }catch(e){msg('m4',e.message,false);}
+}
+(async()=>{try{await cargarAlumnos();await cargarClases();await cargarExamenes();}catch(e){}})();
+</script></body></html>

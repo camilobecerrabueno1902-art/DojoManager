@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DojoManager - Alumno</title><link rel="stylesheet" href="/css/style.css"></head>
+<body>
+<header><h1>🥋 DojoManager · Alumno</h1><span><span id="who"></span> <button class="sec" style="padding:6px 10px;margin-left:8px" onclick="logout()">Salir</button></span></header>
+<main>
+  <div class="row">
+    <div class="card"><h2>Mi cinturón actual</h2><div class="big" id="belt">-</div></div>
+    <div class="card"><h2>Asistencia del mes</h2><div class="big" id="pct">-</div><div id="det" style="color:#6b7280"></div></div>
+  </div>
+  <div class="card"><h2>Próximos exámenes de grado</h2>
+    <div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Cinturón aspirado</th></tr></thead><tbody id="prox"></tbody></table></div></div>
+  <div class="card"><h2>Mi historial de cinturones</h2>
+    <div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Cinturón</th><th>Resultado</th><th>Nota</th></tr></thead><tbody id="hist"></tbody></table></div></div>
+  <div class="card"><h2>Mensualidades</h2>
+    <div class="table-wrap"><table><thead><tr><th>Periodo</th><th>Monto</th><th>Vence</th><th>Estado</th></tr></thead><tbody id="pagos"></tbody></table></div></div>
+  <div class="card"><h2>Historial de asistencia</h2>
+    <div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Clase</th><th>Estado</th></tr></thead><tbody id="asis"></tbody></table></div></div>
+</main>
+<script src="/js/common.js"></script>
+<script>
+guard('ALUMNO');
+document.getElementById('who').textContent=localStorage.getItem('nombre');
+const vacio=c=>`<tr><td colspan="${c}" style="color:#6b7280">Sin registros</td></tr>`;
+(async()=>{
+  try{
+    const [p,a,ex,pg]=await Promise.all([api('/api/alumno/perfil'),api('/api/alumno/asistencia'),api('/api/alumno/examenes'),api('/api/alumno/pagos')]);
+    belt.textContent=p.cinturonActual;
+    pct.textContent=a.porcentajeMensual+'%';det.textContent=`${a.presentes} de ${a.total} clases este mes`;
+    const pr=ex.filter(e=>e.resultado==='PENDIENTE'), hi=ex.filter(e=>e.resultado!=='PENDIENTE');
+    prox.innerHTML=pr.length?pr.map(e=>`<tr><td>${esc(e.fechaExamen)}</td><td>${esc(e.cinturonAspirado)}</td></tr>`).join(''):vacio(2);
+    hist.innerHTML=hi.length?hi.map(e=>`<tr><td>${esc(e.fechaExamen)}</td><td>${esc(e.cinturonAspirado)}</td><td>${tag(e.resultado)}</td><td>${esc(e.calificacionTecnica??'-')}</td></tr>`).join(''):vacio(4);
+    pagos.innerHTML=pg.length?pg.map(x=>`<tr><td>${esc(MESES[x.mes])} ${esc(x.anio)}</td><td>$${esc(Number(x.monto).toLocaleString('es-CO'))}</td><td>${esc(x.fechaVencimiento)}</td><td>${tag(x.estado)}</td></tr>`).join(''):vacio(4);
+    asis.innerHTML=a.historial.length?a.historial.map(h=>`<tr><td>${esc(h.fecha)}</td><td>${esc(h.tema||'')}</td><td>${tag(h.estado)}</td></tr>`).join(''):vacio(3);
+  }catch(e){}
+})();
+</script></body></html>

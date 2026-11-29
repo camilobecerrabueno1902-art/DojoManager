@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DojoManager - Ingreso</title><link rel="stylesheet" href="/css/style.css"></head>
+<body>
+<div class="login card">
+  <h2>🥋 DojoManager</h2>
+  <p style="color:#6b7280;margin-top:0">Ingrese con su usuario y contraseña</p>
+  <label for="u">Usuario</label><input id="u" autocomplete="username">
+  <label for="p">Contraseña</label><input id="p" type="password" autocomplete="current-password">
+  <div style="margin-top:14px"><button id="btn" style="width:100%">Ingresar</button></div>
+  <div id="m" class="msg"></div>
+</div>
+<script src="/js/common.js"></script>
+<script>
+async function login(){
+  try{
+    const r=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({username:document.getElementById('u').value.trim(),password:document.getElementById('p').value})});
+    const d=await r.json();
+    if(!r.ok)throw new Error(d.error||'No se pudo ingresar');
+    localStorage.setItem('token',d.token);localStorage.setItem('rol',d.rol);localStorage.setItem('nombre',d.nombre);
+    location.href=d.rol==='INSTRUCTOR'?'/instructor.html':'/alumno.html';   // redirección por rol
+  }catch(e){msg('m',e.message,false);}
+}
+document.getElementById('btn').onclick=login;
+document.getElementById('p').addEventListener('keydown',e=>{if(e.key==='Enter')login();});
+</script></body></html>
