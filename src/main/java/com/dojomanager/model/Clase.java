@@ -18,6 +18,9 @@ public class Clase {
 	private String temaEntrenamiento;
 	@ManyToOne(optional = false) @JoinColumn(name = "instructor_id")
 	private Instructor instructor;
+	/** Opcional: si es null la clase es general (todos los grupos del instructor). */
+	@ManyToOne @JoinColumn(name = "grupo_id")
+	private Grupo grupo;
 	@ManyToMany
 	@JoinTable(name = "inscripciones",
 		joinColumns = @JoinColumn(name = "clase_id"),
@@ -34,6 +37,8 @@ public class Clase {
 	public void setTemaEntrenamiento(String t) { this.temaEntrenamiento = t; }
 	public Instructor getInstructor() { return instructor; }
 	public void setInstructor(Instructor instructor) { this.instructor = instructor; }
+	public Grupo getGrupo() { return grupo; }
+	public void setGrupo(Grupo grupo) { this.grupo = grupo; }
 	public Set<Alumno> getAlumnos() { return alumnos; }
 	public void setAlumnos(Set<Alumno> alumnos) { this.alumnos = alumnos; }
 }

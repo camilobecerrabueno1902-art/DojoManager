@@ -31,6 +31,11 @@ public class Pago {
 	public void setMonto(BigDecimal monto) { this.monto = monto; }
 	public LocalDate getFechaVencimiento() { return fechaVencimiento; }
 	public void setFechaVencimiento(LocalDate f) { this.fechaVencimiento = f; }
+	/** Estado que se muestra: si sigue pendiente y ya pasó la fecha de vencimiento, es VENCIDA. */
+	public String estadoVisible(LocalDate hoy) {
+		if (!"AL_DIA".equals(estado) && fechaVencimiento != null && fechaVencimiento.isBefore(hoy)) return "VENCIDA";
+		return estado;
+	}
 	public String getEstado() { return estado; }
 	public void setEstado(String estado) { this.estado = estado; }
 }

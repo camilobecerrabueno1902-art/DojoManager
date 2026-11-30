@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/layout :: head('Ingreso')}"></head>
+<body>
+<div class="login card">
+  <h2>🥋 DojoManager</h2>
+  <p style="color:#6b7280;margin-top:0">Ingrese con su usuario y contraseña</p>
+  <label for="u">Usuario</label><input id="u" autocomplete="username">
+  <label for="p">Contraseña</label><input id="p" type="password" autocomplete="current-password">
+  <div style="margin-top:14px"><button id="btn" style="width:100%">Ingresar</button></div>
+  <div id="m" class="msg"></div>
+</div>
+<script th:src="@{/js/common.js}"></script>
+<script th:src="@{/js/login.js}"></script></body></html>

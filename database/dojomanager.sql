@@ -1,12 +1,15 @@
 -- =====================================================
---  DojoManager - Script de base de datos (MySQL / MariaDB)
+--  DojoManager - Script de base de datos (MySQL / MariaDB)  v2
 --  Importar desde phpMyAdmin (pestaña "Importar")
+--  Novedades v2: tabla grupos, datos de contacto del alumno, rol ADMIN
+--  ATENCIÓN: este script BORRA y recrea las tablas. Si ya tienes datos
+--  que quieres conservar usa en su lugar  migracion_v2_grupos_admin.sql
 -- =====================================================
 CREATE DATABASE IF NOT EXISTS dojomanager CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE dojomanager;
 
 SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS usuarios, pagos, examenes_grado, asistencias, inscripciones, clases, alumnos, instructores;
+DROP TABLE IF EXISTS usuarios, pagos, examenes_grado, asistencias, inscripciones, clases, alumnos, grupos, instructores;
 SET FOREIGN_KEY_CHECKS = 1;
 
 CREATE TABLE instructores (
@@ -16,22 +19,39 @@ CREATE TABLE instructores (
   contacto VARCHAR(100)
 ) ENGINE=InnoDB;
 
+-- Un instructor puede tener varios grupos
+CREATE TABLE grupos (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  nombre VARCHAR(100) NOT NULL,
+  horario VARCHAR(100),
+  descripcion VARCHAR(255),
+  instructor_id BIGINT NOT NULL,
+  CONSTRAINT fk_grupo_instructor FOREIGN KEY (instructor_id) REFERENCES instructores(id)
+) ENGINE=InnoDB;
+
+-- El instructor de un alumno se deriva de su grupo (alumnos.grupo_id -> grupos.instructor_id)
 CREATE TABLE alumnos (
   id BIGINT AUTO_INCREMENT PRIMARY KEY,
   nombre VARCHAR(100) NOT NULL,
   fecha_nacimiento DATE,
+  telefono VARCHAR(30),
+  direccion VARCHAR(150),
+  contacto_emergencia VARCHAR(120),
   cinturon_actual VARCHAR(30) NOT NULL DEFAULT 'Blanco',
-  instructor_id BIGINT,
-  CONSTRAINT fk_alumno_instructor FOREIGN KEY (instructor_id) REFERENCES instructores(id)
+  grupo_id BIGINT NULL,
+  CONSTRAINT fk_alumno_grupo FOREIGN KEY (grupo_id) REFERENCES grupos(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
+-- grupo_id es opcional: NULL = clase general para todos los grupos del instructor
 CREATE TABLE clases (
   id BIGINT AUTO_INCREMENT PRIMARY KEY,
   fecha DATE NOT NULL,
   hora TIME NOT NULL,
   tema_entrenamiento VARCHAR(150),
   instructor_id BIGINT NOT NULL,
-  CONSTRAINT fk_clase_instructor FOREIGN KEY (instructor_id) REFERENCES instructores(id)
+  grupo_id BIGINT NULL,
+  CONSTRAINT fk_clase_instructor FOREIGN KEY (instructor_id) REFERENCES instructores(id),
+  CONSTRAINT fk_clase_grupo FOREIGN KEY (grupo_id) REFERENCES grupos(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
 CREATE TABLE inscripciones (
@@ -74,11 +94,12 @@ CREATE TABLE pagos (
 ) ENGINE=InnoDB;
 
 -- Los usuarios se crean solos al arrancar la app Spring Boot (contraseñas con BCrypt)
+-- rol = INSTRUCTOR (instructor_id) | ALUMNO (alumno_id) | ADMIN (ambos NULL)
 CREATE TABLE usuarios (
   id BIGINT AUTO_INCREMENT PRIMARY KEY,
   username VARCHAR(50) NOT NULL UNIQUE,
   password VARCHAR(100) NOT NULL,
-  rol VARCHAR(15) NOT NULL,                              -- INSTRUCTOR / ALUMNO
+  rol VARCHAR(15) NOT NULL,
   alumno_id BIGINT NULL,
   instructor_id BIGINT NULL,
   CONSTRAINT fk_user_alumno FOREIGN KEY (alumno_id) REFERENCES alumnos(id) ON DELETE CASCADE,
@@ -89,18 +110,25 @@ CREATE TABLE usuarios (
 INSERT INTO instructores (nombre, especialidad, contacto) VALUES
  ('Sensei Carlos Ramírez', 'Karate Shotokan', '3001234567');
 
-INSERT INTO alumnos (nombre, fecha_nacimiento, cinturon_actual, instructor_id) VALUES
- ('Juan Pérez',   '2008-03-15', 'Blanco',   1),
- ('María Gómez',  '2006-07-22', 'Amarillo', 1),
- ('Andrés Torres','2005-11-02', 'Naranja',  1);
+INSERT INTO grupos (nombre, horario, descripcion, instructor_id) VALUES
+ ('Grupo Tarde', 'Lun-Mié-Vie 18:00', 'Grupo juvenil, cinturones blanco a naranja', 1),
+ ('Grupo Noche', 'Mar-Jue 19:30',     'Grupo avanzado',                            1);
 
-INSERT INTO clases (fecha, hora, tema_entrenamiento, instructor_id) VALUES
- (CURDATE(),                          '18:00:00', 'Kata y técnica básica', 1),
- (DATE_SUB(CURDATE(), INTERVAL 2 DAY),'18:00:00', 'Kumite (combate)',      1),
- (DATE_SUB(CURDATE(), INTERVAL 4 DAY),'18:00:00', 'Acondicionamiento',     1);
+INSERT INTO alumnos (nombre, fecha_nacimiento, telefono, direccion, contacto_emergencia, cinturon_actual, grupo_id) VALUES
+ ('Juan Pérez',    '2008-03-15', '3101112233', 'Cra 27 # 10-15, Floridablanca', 'Marta Pérez (madre) 3109998877', 'Blanco',   1),
+ ('María Gómez',   '2006-07-22', '3112223344', 'Calle 5 # 8-20, Floridablanca', 'Luis Gómez (padre) 3115556677',  'Amarillo', 1),
+ ('Andrés Torres', '2005-11-02', '3123334455', 'Av. 12 # 3-40, Bucaramanga',    'Rosa Torres (madre) 3127778899','Naranja',  2);
+
+-- Clase 1: solo Grupo Tarde. Clases 2 y 3: generales (grupo_id NULL = todos los grupos del instructor)
+INSERT INTO clases (fecha, hora, tema_entrenamiento, instructor_id, grupo_id) VALUES
+ (CURDATE(),                          '18:00:00', 'Kata y técnica básica', 1, 1),
+ (DATE_SUB(CURDATE(), INTERVAL 2 DAY),'18:00:00', 'Kumite (combate)',      1, NULL),
+ (DATE_SUB(CURDATE(), INTERVAL 4 DAY),'18:00:00', 'Acondicionamiento',     1, NULL);
 
 INSERT INTO inscripciones (clase_id, alumno_id)
-SELECT c.id, a.id FROM clases c CROSS JOIN alumnos a;
+SELECT c.id, a.id FROM clases c JOIN alumnos a ON a.grupo_id = c.grupo_id WHERE c.grupo_id IS NOT NULL;
+INSERT INTO inscripciones (clase_id, alumno_id)
+SELECT c.id, a.id FROM clases c CROSS JOIN alumnos a WHERE c.grupo_id IS NULL;
 
 INSERT INTO asistencias (alumno_id, clase_id, estado) VALUES
  (1, 2, 'PRESENTE'), (2, 2, 'PRESENTE'), (3, 2, 'AUSENTE'),

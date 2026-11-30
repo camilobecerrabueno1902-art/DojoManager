@@ -23,3 +23,9 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px 6px;
 .checks label{display:flex;align-items:center;gap:8px;color:var(--text);font-size:1rem}.checks input{width:auto}
 .login{max-width:380px;margin:12vh auto}
 @media(max-width:520px){th,td{font-size:.85rem}.tog{min-width:90px}}
+.acts{white-space:nowrap}.acts button{padding:6px 10px;font-size:.85rem;margin-right:4px}
+.danger{background:#7f1d1d}
+input[readonly]{background:#f3f4f6;color:var(--muted)}
+.hint{color:var(--muted);font-size:.85rem;margin:4px 0 0}
+.wide{max-width:1100px}
+hr.sep{border:0;border-top:1px solid var(--line);margin:14px 0}

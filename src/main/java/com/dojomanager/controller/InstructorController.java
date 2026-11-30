@@ -16,14 +16,64 @@ public class InstructorController {
 		this.service = service;
 	}
 
+	// ---- Grupos (solo los del instructor autenticado) ----
+	@GetMapping("/grupos")
+	public List<GrupoDto> grupos(Authentication auth) {
+		return service.listarGrupos(auth.getName());
+	}
+
+	@PostMapping("/grupos")
+	public GrupoDto crearGrupo(Authentication auth, @RequestBody GrupoRequest req) {
+		return service.crearGrupo(auth.getName(), req);
+	}
+
+	@PutMapping("/grupos/{id}")
+	public GrupoDto actualizarGrupo(Authentication auth, @PathVariable Long id, @RequestBody GrupoRequest req) {
+		return service.actualizarGrupo(auth.getName(), id, req);
+	}
+
+	@DeleteMapping("/grupos/{id}")
+	public ResponseEntity<Void> eliminarGrupo(Authentication auth, @PathVariable Long id) {
+		service.eliminarGrupo(auth.getName(), id);
+		return ResponseEntity.noContent().build();
+	}
+
+	@GetMapping("/grupos/{id}/alumnos")
+	public List<AlumnoDto> alumnosDeGrupo(Authentication auth, @PathVariable Long id) {
+		return service.alumnosDeGrupo(auth.getName(), id);
+	}
+
+	/** Asigna alumnos ya registrados a un grupo propio: {"alumnoId":1} o {"alumnoIds":[1,2]}. */
+	@PostMapping("/grupos/{id}/alumnos")
+	public List<AlumnoDto> asignarAlumnos(Authentication auth, @PathVariable Long id, @RequestBody AsignarAlumnosRequest req) {
+		return service.asignarAlumnos(auth.getName(), id, req);
+	}
+
+	@GetMapping("/alumnos-disponibles")
+	public List<AlumnoDisponibleDto> alumnosDisponibles(Authentication auth) {
+		return service.alumnosDisponibles(auth.getName());
+	}
+
+	// ---- Pagos de mis alumnos: SOLO LECTURA (no hay POST/PUT/DELETE; la gestión es de /api/admin/pagos) ----
+	@GetMapping("/alumnos/{alumnoId}/pagos")
+	public List<PagoDto> pagosDeAlumno(Authentication auth, @PathVariable Long alumnoId) {
+		return service.pagosDeAlumno(auth.getName(), alumnoId);
+	}
+
+	@GetMapping("/pagos")
+	public List<PagoAlumnoDto> pagos(Authentication auth, @RequestParam(required = false) Long grupoId) {
+		return service.pagosDeMisAlumnos(auth.getName(), grupoId);
+	}
+
+	// ---- Alumnos / clases (filtro opcional ?grupoId=) ----
 	@GetMapping("/alumnos")
-	public List<AlumnoDto> alumnos(Authentication auth) {
-		return service.listarAlumnos(auth.getName());
+	public List<AlumnoDto> alumnos(Authentication auth, @RequestParam(required = false) Long grupoId) {
+		return service.listarAlumnos(auth.getName(), grupoId);
 	}
 
 	@GetMapping("/clases")
-	public List<ClaseDto> clases(Authentication auth) {
-		return service.listarClases(auth.getName());
+	public List<ClaseDto> clases(Authentication auth, @RequestParam(required = false) Long grupoId) {
+		return service.listarClases(auth.getName(), grupoId);
 	}
 
 	@PostMapping("/clases")

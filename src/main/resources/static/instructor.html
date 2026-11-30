@@ -8,6 +8,7 @@
   <button class="active" data-t="t1">Asistencia</button>
   <button data-t="t2">Exámenes de grado</button>
   <button data-t="t3">Alumnos</button>
+  <button data-t="t4">Mis grupos</button>
 </div>
 
 <section id="t1">
@@ -16,12 +17,16 @@
       <div><label>Fecha</label><input type="date" id="cf"></div>
       <div><label>Hora</label><input type="time" id="ch" value="18:00"></div>
       <div><label>Tema</label><input id="ct" placeholder="Ej: Kata básica"></div>
+      <div><label>Grupo</label><select id="cg"></select></div>
     </div>
     <div style="margin-top:10px"><button onclick="crearClase()">Crear clase</button></div>
     <div id="m1" class="msg"></div>
   </div>
   <div class="card"><h2>Pasar asistencia</h2>
-    <label>Seleccione la clase</label><select id="claseSel" onchange="cargarAsistencia()"></select>
+    <div class="row">
+      <div><label>Filtrar clases por grupo</label><select id="fg" onchange="cargarClases()"></select></div>
+      <div><label>Seleccione la clase</label><select id="claseSel" onchange="cargarAsistencia()"></select></div>
+    </div>
     <div class="table-wrap"><table><thead><tr><th>Alumno</th><th>Estado</th></tr></thead><tbody id="asisBody"></tbody></table></div>
     <div style="margin-top:10px" class="row"><button onclick="marcarTodos('PRESENTE')" class="sec">Todos presentes</button><button onclick="guardarAsistencia()">Guardar asistencia</button></div>
     <div id="m2" class="msg"></div>
@@ -46,7 +51,38 @@
 
 <section id="t3" hidden>
   <div class="card"><h2>Mis alumnos</h2>
-    <div class="table-wrap"><table><thead><tr><th>Nombre</th><th>Nacimiento</th><th>Cinturón</th></tr></thead><tbody id="alBody"></tbody></table></div>
+    <label>Ver alumnos de</label><select id="af" onchange="cargarTablaAlumnos()"></select>
+    <div class="table-wrap"><table><thead><tr><th>Nombre</th><th>Nacimiento</th><th>Cinturón</th><th>Grupo</th></tr></thead><tbody id="alBody"></tbody></table></div>
+    <p class="hint">Para añadir alumnos ya registrados a uno de tus grupos usa la pestaña «Mis grupos» (botón «Asignar alumnos»). Las cuentas nuevas las crea el administrador.</p>
+  </div>
+</section>
+
+<section id="t4" hidden>
+  <div class="card"><h2 id="gTitulo">Nuevo grupo</h2>
+    <input type="hidden" id="gId">
+    <div class="row">
+      <div><label>Nombre</label><input id="gNombre" maxlength="100" placeholder="Ej: Grupo infantil"></div>
+      <div><label>Horario</label><input id="gHorario" maxlength="100" placeholder="Ej: Lun-Mié 17:00"></div>
+      <div><label>Descripción</label><input id="gDesc" maxlength="255"></div>
+    </div>
+    <div class="row" style="margin-top:10px"><button onclick="guardarGrupo()">Guardar grupo</button><button class="sec" onclick="limpiarGrupo()">Cancelar</button></div>
+    <div id="m5" class="msg"></div>
+  </div>
+  <div class="card"><h2>Mis grupos</h2>
+    <div class="table-wrap"><table><thead><tr><th>Grupo</th><th>Horario</th><th>Descripción</th><th>Alumnos</th><th></th></tr></thead><tbody id="gBody"></tbody></table></div>
+  </div>
+  <div class="card" id="gAsigCard" hidden><h2 id="gAsigTitulo">Añadir alumnos al grupo</h2>
+    <p class="hint">Solo aparecen alumnos ya registrados que no tienen grupo o que están en otro de tus grupos. Al añadirlos, salen de las clases futuras de su grupo anterior y entran a las del nuevo (las clases pasadas no cambian).</p>
+    <div id="gAsigLista" class="checks"></div>
+    <div class="row" style="margin-top:10px"><button onclick="asignarSeleccionados()">Añadir seleccionados</button><button class="sec" onclick="gAsigCard.hidden=true">Cerrar</button></div>
+    <div id="m6" class="msg"></div>
+  </div>
+  <div class="card" id="gAlCard" hidden><h2 id="gAlTitulo">Alumnos del grupo</h2>
+    <div class="table-wrap"><table><thead><tr><th>Nombre</th><th>Nacimiento</th><th>Cinturón</th><th>Última mensualidad</th><th>Valor</th><th>Vence</th><th>Estado</th><th></th></tr></thead><tbody id="gAlBody"></tbody></table></div>
+    <p class="hint">Los pagos son solo de consulta: los gestiona el administrador.</p>
+  </div>
+  <div class="card" id="pagCard" hidden><h2 id="pagTitulo">Pagos del alumno</h2>
+    <div class="table-wrap"><table><thead><tr><th>Periodo</th><th>Valor</th><th>Vence</th><th>Estado</th></tr></thead><tbody id="pagBody"></tbody></table></div>
   </div>
 </section>
 </main>
@@ -55,24 +91,116 @@
 guard('INSTRUCTOR');
 document.getElementById('who').textContent=localStorage.getItem('nombre');
 document.getElementById('cf').valueAsDate=new Date();
-let items=[], alumnos=[];
+let items=[], grupos=[], grupoAbierto=null, grupoAsig=null, alumnosGrupo=[];
+const money=v=>'$'+Number(v).toLocaleString('es-CO');
+const vacio=c=>`<tr><td colspan="${c}" style="color:#6b7280">Sin registros</td></tr>`;
 
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('active',x===b));
-  ['t1','t2','t3'].forEach(id=>document.getElementById(id).hidden=id!==b.dataset.t);
+  ['t1','t2','t3','t4'].forEach(id=>document.getElementById(id).hidden=id!==b.dataset.t);
 });
 
+// ---------- Grupos ----------
+function opcionesGrupos(primera){
+  return `<option value="">${primera}</option>`+grupos.map(g=>`<option value="${g.id}">${esc(g.nombre)}</option>`).join('');
+}
+async function cargarGrupos(){
+  grupos=await api('/api/instructor/grupos');
+  // se conserva la selección actual de cada filtro al refrescar
+  [['cg','Todos mis grupos'],['fg','Todos los grupos'],['af','Todos mis grupos']].forEach(([id,txt])=>{
+    const el=document.getElementById(id),prev=el.value;
+    el.innerHTML=opcionesGrupos(txt);
+    if([...el.options].some(o=>o.value===prev))el.value=prev;
+  });
+  gBody.innerHTML=grupos.length?grupos.map(g=>`<tr><td>${esc(g.nombre)}</td><td>${esc(g.horario||'')}</td><td>${esc(g.descripcion||'')}</td><td>${esc(g.totalAlumnos)}</td>
+    <td class="acts"><button onclick="verAlumnosGrupo(${g.id})">Alumnos y pagos</button><button onclick="abrirAsignar(${g.id})">Asignar alumnos</button><button class="sec" onclick="editarGrupo(${g.id})">Editar</button><button class="danger" onclick="eliminarGrupo(${g.id})">Eliminar</button></td></tr>`).join(''):vacio(5);
+}
+function limpiarGrupo(){gId.value=gNombre.value=gHorario.value=gDesc.value='';gTitulo.textContent='Nuevo grupo';}
+function editarGrupo(id){
+  const g=grupos.find(x=>x.id===id);if(!g)return;
+  gId.value=g.id;gNombre.value=g.nombre;gHorario.value=g.horario||'';gDesc.value=g.descripcion||'';
+  gTitulo.textContent='Editar grupo';window.scrollTo({top:0,behavior:'smooth'});
+}
+async function guardarGrupo(){
+  const id=gId.value;
+  try{
+    await api(id?`/api/instructor/grupos/${id}`:'/api/instructor/grupos',{method:id?'PUT':'POST',
+      body:JSON.stringify({nombre:gNombre.value,horario:gHorario.value,descripcion:gDesc.value})});
+    msg('m5',id?'Grupo actualizado ✔':'Grupo creado ✔');limpiarGrupo();await cargarGrupos();
+  }catch(e){msg('m5',e.message,false);}
+}
+async function eliminarGrupo(id){
+  if(!confirm('¿Eliminar este grupo? Sus clases pasarán a ser generales.'))return;
+  try{await api(`/api/instructor/grupos/${id}`,{method:'DELETE'});msg('m5','Grupo eliminado ✔');
+    gAlCard.hidden=pagCard.hidden=gAsigCard.hidden=true;grupoAbierto=grupoAsig=null;await cargarGrupos();await cargarClases();}
+  catch(e){msg('m5',e.message,false);}
+}
+async function verAlumnosGrupo(id,scroll=true){
+  try{
+    grupoAbierto=id;
+    const g=grupos.find(x=>x.id===id);
+    const [als,pgs]=await Promise.all([api(`/api/instructor/grupos/${id}/alumnos`),api(`/api/instructor/pagos?grupoId=${id}`)]);
+    alumnosGrupo=als;
+    const ultimo={};pgs.forEach(p=>{if(!ultimo[p.alumnoId])ultimo[p.alumnoId]=p;});   // vienen del más reciente al más antiguo
+    gAlTitulo.textContent='Alumnos de '+g.nombre;
+    gAlBody.innerHTML=als.length?als.map(a=>{
+      const p=ultimo[a.id];
+      const pago=p?`<td>${esc(MESES[p.mes])} ${esc(p.anio)}</td><td>${esc(money(p.monto))}</td><td>${esc(p.fechaVencimiento)}</td><td>${tag(p.estado)}</td>`
+        :'<td colspan="4" style="color:#6b7280">Sin mensualidad registrada</td>';
+      return `<tr><td>${esc(a.nombre)}</td><td>${esc(a.fechaNacimiento||'')}</td><td>${esc(a.cinturonActual)}</td>${pago}<td class="acts"><button class="sec" onclick="verPagos(${a.id})">Historial</button></td></tr>`;
+    }).join(''):vacio(8);
+    pagCard.hidden=true;gAlCard.hidden=false;
+    if(scroll)gAlCard.scrollIntoView({behavior:'smooth'});
+  }catch(e){msg('m5',e.message,false);}
+}
+// Historial de pagos de un alumno (solo lectura; el backend valida que el alumno sea de un grupo del instructor)
+async function verPagos(alumnoId){
+  try{
+    const a=alumnosGrupo.find(x=>x.id===alumnoId);
+    const pgs=await api(`/api/instructor/alumnos/${alumnoId}/pagos`);
+    pagTitulo.textContent='Pagos de '+(a?a.nombre:'alumno');
+    pagBody.innerHTML=pgs.length?pgs.map(p=>`<tr><td>${esc(MESES[p.mes])} ${esc(p.anio)}</td><td>${esc(money(p.monto))}</td><td>${esc(p.fechaVencimiento)}</td><td>${tag(p.estado)}</td></tr>`).join(''):vacio(4);
+    pagCard.hidden=false;pagCard.scrollIntoView({behavior:'smooth'});
+  }catch(e){msg('m5',e.message,false);}
+}
+// Asignar alumnos ya registrados a un grupo propio (no se crean cuentas desde aquí)
+async function abrirAsignar(id){
+  try{
+    grupoAsig=id;
+    const g=grupos.find(x=>x.id===id);
+    const disp=(await api('/api/instructor/alumnos-disponibles')).filter(a=>a.grupoId!==id);
+    gAsigTitulo.textContent='Añadir alumnos a '+g.nombre;
+    gAsigLista.innerHTML=disp.length?disp.map(a=>`<label><input type="checkbox" value="${a.id}"> ${esc(a.nombre)} (${esc(a.cinturonActual)}) · ${a.grupo?'Grupo actual: '+esc(a.grupo):'Sin grupo'}</label>`).join('')
+      :'<span style="color:#6b7280">No hay alumnos disponibles para asignar</span>';
+    msg('m6','',true);gAsigCard.hidden=false;gAsigCard.scrollIntoView({behavior:'smooth'});
+  }catch(e){msg('m5',e.message,false);}
+}
+async function asignarSeleccionados(){
+  const ids=[...document.querySelectorAll('#gAsigLista input:checked')].map(x=>Number(x.value));
+  if(!ids.length){msg('m6','Seleccione al menos un alumno',false);return;}
+  try{
+    await api(`/api/instructor/grupos/${grupoAsig}/alumnos`,{method:'POST',body:JSON.stringify({alumnoIds:ids})});
+    await cargarGrupos();await cargarTablaAlumnos();await cargarCandidatos();
+    if(!gAlCard.hidden&&grupoAbierto)await verAlumnosGrupo(grupoAbierto,false);
+    await abrirAsignar(grupoAsig);msg('m6',`${ids.length} alumno(s) añadido(s) ✔`);
+  }catch(e){msg('m6',e.message,false);}
+}
+
+// ---------- Clases y asistencia ----------
 async function cargarClases(sel){
-  const cs=await api('/api/instructor/clases');
+  const q=fg.value?`?grupoId=${fg.value}`:'';
+  const cs=await api('/api/instructor/clases'+q);
   const s=document.getElementById('claseSel');
-  s.innerHTML=cs.map(c=>`<option value="${c.id}">${esc(c.fecha)} ${esc(String(c.hora).slice(0,5))} - ${esc(c.tema||'')}</option>`).join('');
+  s.innerHTML=cs.map(c=>`<option value="${c.id}">${esc(c.fecha)} ${esc(String(c.hora).slice(0,5))} - ${esc(c.tema||'')} [${esc(c.grupo||'Todos los grupos')}]</option>`).join('');
   if(sel)s.value=sel;
-  if(cs.length)cargarAsistencia(); else document.getElementById('asisBody').innerHTML='';
+  if(cs.length)cargarAsistencia(); else {items=[];document.getElementById('asisBody').innerHTML='';}
 }
 async function crearClase(){
   try{
-    const c=await api('/api/instructor/clases',{method:'POST',body:JSON.stringify({fecha:cf.value,hora:ch.value,tema:ct.value})});
-    msg('m1','Clase creada ✔');await cargarClases(c.id);
+    const c=await api('/api/instructor/clases',{method:'POST',body:JSON.stringify({fecha:cf.value,hora:ch.value,tema:ct.value,grupoId:cg.value?Number(cg.value):null})});
+    msg('m1','Clase creada ✔');
+    if(fg.value&&String(c.grupoId||'')!==fg.value)fg.value='';   // evita ocultar la clase recién creada
+    await cargarClases(c.id);
   }catch(e){msg('m1',e.message,false);}
 }
 async function cargarAsistencia(){
@@ -93,11 +221,18 @@ async function guardarAsistencia(){
   }catch(e){msg('m2',e.message,false);}
 }
 
-async function cargarAlumnos(){
-  alumnos=await api('/api/instructor/alumnos');
-  alBody.innerHTML=alumnos.map(a=>`<tr><td>${esc(a.nombre)}</td><td>${esc(a.fechaNacimiento||'')}</td><td>${esc(a.cinturonActual)}</td></tr>`).join('');
-  cands.innerHTML=alumnos.map(a=>`<label><input type="checkbox" value="${a.id}"> ${esc(a.nombre)} (${esc(a.cinturonActual)})</label>`).join('');
+// ---------- Alumnos ----------
+async function cargarTablaAlumnos(){
+  const q=af.value?`?grupoId=${af.value}`:'';
+  const als=await api('/api/instructor/alumnos'+q);
+  alBody.innerHTML=als.length?als.map(a=>`<tr><td>${esc(a.nombre)}</td><td>${esc(a.fechaNacimiento||'')}</td><td>${esc(a.cinturonActual)}</td><td>${esc(a.grupo||'')}</td></tr>`).join(''):vacio(4);
 }
+async function cargarCandidatos(){
+  const als=await api('/api/instructor/alumnos');
+  cands.innerHTML=als.map(a=>`<label><input type="checkbox" value="${a.id}"> ${esc(a.nombre)} (${esc(a.cinturonActual)}) · ${esc(a.grupo||'')}</label>`).join('');
+}
+
+// ---------- Exámenes ----------
 async function programar(){
   const ids=[...document.querySelectorAll('#cands input:checked')].map(x=>Number(x.value));
   try{
@@ -116,8 +251,8 @@ async function guardarRes(id){
   const n=document.getElementById('n'+id).value;
   try{
     await api(`/api/instructor/examenes/${id}/resultado`,{method:'PUT',body:JSON.stringify({resultado:document.getElementById('r'+id).value,calificacionTecnica:n===''?null:Number(n)})});
-    msg('m4','Resultado guardado ✔ (si fue aprobado, el cinturón del alumno se actualizó)');await cargarAlumnos();await cargarExamenes();
+    msg('m4','Resultado guardado ✔ (si fue aprobado, el cinturón del alumno se actualizó)');await cargarTablaAlumnos();await cargarCandidatos();await cargarExamenes();
   }catch(e){msg('m4',e.message,false);}
 }
-(async()=>{try{await cargarAlumnos();await cargarClases();await cargarExamenes();}catch(e){}})();
+(async()=>{try{await cargarGrupos();await cargarTablaAlumnos();await cargarCandidatos();await cargarClases();await cargarExamenes();}catch(e){}})();
 </script></body></html>

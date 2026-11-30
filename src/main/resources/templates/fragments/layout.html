@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<!--
+  Fragmentos reutilizables de DojoManager:
+    head(titulo)  -> <head> común (meta, título y style.css)
+    navbar        -> barra superior con rol (sec:authorize), nombre del usuario y botón «Salir»
+    logoutButton  -> botón de cerrar sesión (POST /logout: expira la cookie JWT_TOKEN y redirige a /login)
+  Uso:  <head th:replace="~{fragments/layout :: head('Alumno')}"></head>
+        <header th:replace="~{fragments/layout :: navbar}"></header>
+-->
+<head th:fragment="head(titulo)"><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title th:text="'DojoManager - ' + ${titulo}">DojoManager</title><link rel="stylesheet" th:href="@{/css/style.css}"></head>
+<body>
+<header th:fragment="navbar"><h1>🥋 DojoManager<th:block sec:authorize="hasRole('ALUMNO')"> · Alumno</th:block><th:block sec:authorize="hasRole('INSTRUCTOR')"> · Instructor</th:block><th:block sec:authorize="hasRole('ADMIN')"> · Administración</th:block></h1><span><span id="who" th:text="${nombre ?: #authentication.name}" th:title="${username}"></span> <th:block th:replace="~{fragments/layout :: logoutButton}"></th:block></span></header>
+<form th:fragment="logoutButton" th:action="@{/logout}" method="post" style="display:inline"><button type="submit" class="sec" style="padding:6px 10px;margin-left:8px">Salir</button></form>
+</body></html>

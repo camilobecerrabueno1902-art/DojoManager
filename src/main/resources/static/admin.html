@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DojoManager - Administración</title><link rel="stylesheet" href="/css/style.css"></head>
+<body>
+<header><h1>🥋 DojoManager · Administración</h1><span><span id="who"></span> <button class="sec" style="padding:6px 10px;margin-left:8px" onclick="logout()">Salir</button></span></header>
+<main class="wide">
+<div class="tabs">
+  <button class="active" data-t="t1">Instructores</button>
+  <button data-t="t2">Alumnos</button>
+  <button data-t="t3">Grupos</button>
+  <button data-t="t4">Pagos</button>
+</div>
+
+<!-- ===================== INSTRUCTORES ===================== -->
+<section id="t1">
+  <div class="card"><h2 id="iTitulo">Nuevo instructor</h2>
+    <input type="hidden" id="iId">
+    <div class="row">
+      <div><label>Nombre</label><input id="iNombre" maxlength="100"></div>
+      <div><label>Especialidad</label><input id="iEsp" maxlength="100"></div>
+      <div><label>Contacto</label><input id="iCon" maxlength="100"></div>
+    </div>
+    <div class="row">
+      <div><label>Usuario (login)</label><input id="iUser" maxlength="50" autocomplete="off"></div>
+      <div><label id="iPassLbl">Contraseña (mín. 6)</label><input id="iPass" type="password" maxlength="72" autocomplete="new-password"></div>
+    </div>
+    <div class="row" style="margin-top:10px"><button onclick="guardarInstructor()">Guardar</button><button class="sec" onclick="limpiarInstructor()">Cancelar</button></div>
+    <div id="mi" class="msg"></div>
+  </div>
+  <div class="card"><h2>Instructores</h2>
+    <div class="table-wrap"><table><thead><tr><th>Nombre</th><th>Especialidad</th><th>Contacto</th><th>Usuario</th><th>Grupos</th><th></th></tr></thead><tbody id="iBody"></tbody></table></div>
+  </div>
+</section>
+
+<!-- ===================== ALUMNOS ===================== -->
+<section id="t2" hidden>
+  <div class="card"><h2 id="aTitulo">Nuevo alumno</h2>
+    <input type="hidden" id="aId">
+    <div class="row">
+      <div><label>Nombre</label><input id="aNombre" maxlength="100"></div>
+      <div><label>Fecha de nacimiento</label><input id="aFecha" type="date"></div>
+      <div><label>Cinturón</label><input id="aCint" maxlength="30" list="cintList" placeholder="Blanco"></div>
+      <div><label>Grupo</label><select id="aGrupo"></select></div>
+    </div>
+    <datalist id="cintList"><option>Blanco</option><option>Amarillo</option><option>Naranja</option><option>Verde</option><option>Azul</option><option>Marrón</option><option>Negro</option></datalist>
+    <div class="row">
+      <div><label>Teléfono</label><input id="aTel" maxlength="30"></div>
+      <div><label>Dirección</label><input id="aDir" maxlength="150"></div>
+      <div><label>Contacto de emergencia</label><input id="aEmer" maxlength="120"></div>
+    </div>
+    <div class="row">
+      <div><label>Usuario (login)</label><input id="aUser" maxlength="50" autocomplete="off"></div>
+      <div><label id="aPassLbl">Contraseña (mín. 6)</label><input id="aPass" type="password" maxlength="72" autocomplete="new-password"></div>
+    </div>
+    <div class="row" style="margin-top:10px"><button onclick="guardarAlumno()">Guardar</button><button class="sec" onclick="limpiarAlumno()">Cancelar</button></div>
+    <div id="ma" class="msg"></div>
+  </div>
+  <div class="card"><h2>Alumnos</h2>
+    <label>Filtrar por grupo</label><select id="aFiltro" onchange="pintarAlumnos()"></select>
+    <div class="table-wrap"><table><thead><tr><th>Nombre</th><th>Cinturón</th><th>Grupo</th><th>Instructor</th><th>Teléfono</th><th>Usuario</th><th></th></tr></thead><tbody id="aBody"></tbody></table></div>
+  </div>
+</section>
+
+<!-- ===================== GRUPOS ===================== -->
+<section id="t3" hidden>
+  <div class="card"><h2 id="gTitulo">Nuevo grupo</h2>
+    <input type="hidden" id="gId">
+    <div class="row">
+      <div><label>Nombre</label><input id="gNombre" maxlength="100"></div>
+      <div><label>Horario</label><input id="gHorario" maxlength="100" placeholder="Ej: Lun-Mié 18:00"></div>
+      <div><label>Descripción</label><input id="gDesc" maxlength="255"></div>
+      <div><label>Instructor responsable</label><select id="gInstr"></select></div>
+    </div>
+    <div class="row" style="margin-top:10px"><button onclick="guardarGrupo()">Guardar</button><button class="sec" onclick="limpiarGrupo()">Cancelar</button></div>
+    <div id="mg" class="msg"></div>
+  </div>
+  <div class="card"><h2>Grupos</h2>
+    <div class="table-wrap"><table><thead><tr><th>Grupo</th><th>Horario</th><th>Instructor</th><th>Alumnos</th><th></th></tr></thead><tbody id="gBody"></tbody></table></div>
+  </div>
+  <div class="card" id="movCard" hidden><h2 id="movTitulo">Alumnos del grupo</h2>
+    <div id="movLista" class="checks"></div>
+    <div class="row" style="margin-top:10px;align-items:end">
+      <div><label>Mover los seleccionados a</label><select id="movDestino"></select></div>
+      <div><button onclick="moverSeleccionados()">Mover alumnos</button></div>
+    </div>
+    <div id="mm" class="msg"></div>
+  </div>
+</section>
+
+<!-- ===================== PAGOS (solo ADMIN) ===================== -->
+<section id="t4" hidden>
+  <div class="card"><h2 id="pTitulo">Nueva mensualidad</h2>
+    <input type="hidden" id="pId">
+    <div class="row">
+      <div><label>Alumno</label><select id="pAlumno"></select></div>
+      <div><label>Mes</label><select id="pMes"></select></div>
+      <div><label>Año</label><input id="pAnio" type="number" min="2000" max="2100"></div>
+      <div><label>Monto</label><input id="pMonto" type="number" min="0" step="0.01" placeholder="Ej: 80000"></div>
+    </div>
+    <div class="row">
+      <div><label>Fecha de vencimiento</label><input id="pVence" type="date"></div>
+      <div><label>Estado</label><select id="pEstado"><option value="PENDIENTE">Pendiente</option><option value="AL_DIA">Al día (pagado)</option></select></div>
+    </div>
+    <p class="hint">«Vencida» no se guarda: se muestra automáticamente cuando la mensualidad sigue pendiente y ya pasó su fecha de vencimiento.</p>
+    <div class="row" style="margin-top:10px"><button onclick="guardarPago()">Guardar</button><button class="sec" onclick="limpiarPago()">Cancelar</button></div>
+    <div id="mp" class="msg"></div>
+  </div>
+  <div class="card"><h2>Mensualidades</h2>
+    <label>Filtrar por alumno</label><select id="pFiltro" onchange="cargarPagos()"></select>
+    <div class="table-wrap"><table><thead><tr><th>Alumno</th><th>Grupo</th><th>Periodo</th><th>Monto</th><th>Vence</th><th>Estado</th><th></th></tr></thead><tbody id="pBody"></tbody></table></div>
+  </div>
+</section>
+</main>
+<script src="/js/common.js"></script>
+<script>
+guard('ADMIN');
+document.getElementById('who').textContent=localStorage.getItem('nombre');
+let instructores=[], alumnosAdm=[], grupos=[], grupoAbierto=null, pagosAdm=[];
+const vacio=c=>`<tr><td colspan="${c}" style="color:#6b7280">Sin registros</td></tr>`;
+const val=v=>v===''||v==null?null:v;
+
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('active',x===b));
+  ['t1','t2','t3','t4'].forEach(id=>document.getElementById(id).hidden=id!==b.dataset.t);
+});
+
+// ===================== INSTRUCTORES =====================
+async function cargarInstructores(){
+  instructores=await api('/api/admin/instructores');
+  iBody.innerHTML=instructores.length?instructores.map(i=>`<tr><td>${esc(i.nombre)}</td><td>${esc(i.especialidad||'')}</td><td>${esc(i.contacto||'')}</td><td>${esc(i.username||'— sin cuenta —')}</td><td>${esc(i.totalGrupos)}</td>
+    <td class="acts"><button onclick="editarInstructor(${i.id})">Editar</button><button class="danger" onclick="eliminarInstructor(${i.id})">Eliminar</button></td></tr>`).join(''):vacio(6);
+  const prev=gInstr.value;
+  gInstr.innerHTML='<option value="">— Seleccione —</option>'+instructores.map(i=>`<option value="${i.id}">${esc(i.nombre)}</option>`).join('');
+  gInstr.value=prev;
+}
+function limpiarInstructor(){
+  iId.value=iNombre.value=iEsp.value=iCon.value=iUser.value=iPass.value='';
+  iTitulo.textContent='Nuevo instructor';iPassLbl.textContent='Contraseña (mín. 6)';
+}
+function editarInstructor(id){
+  const i=instructores.find(x=>x.id===id);if(!i)return;
+  iId.value=i.id;iNombre.value=i.nombre;iEsp.value=i.especialidad||'';iCon.value=i.contacto||'';
+  iUser.value=i.username||'';iPass.value='';
+  iTitulo.textContent='Editar instructor';iPassLbl.textContent='Nueva contraseña (vacío = no cambiar)';
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+async function guardarInstructor(){
+  const id=iId.value;
+  try{
+    await api(id?`/api/admin/instructores/${id}`:'/api/admin/instructores',{method:id?'PUT':'POST',
+      body:JSON.stringify({nombre:iNombre.value,especialidad:iEsp.value,contacto:iCon.value,username:iUser.value,password:iPass.value})});
+    msg('mi',id?'Instructor actualizado ✔':'Instructor creado ✔');limpiarInstructor();await recargar();
+  }catch(e){msg('mi',e.message,false);}
+}
+async function eliminarInstructor(id){
+  if(!confirm('¿Eliminar este instructor y su cuenta de usuario?'))return;
+  try{await api(`/api/admin/instructores/${id}`,{method:'DELETE'});msg('mi','Instructor eliminado ✔');await recargar();}
+  catch(e){msg('mi',e.message,false);}
+}
+
+// ===================== ALUMNOS =====================
+function opcionesGrupo(primera){
+  return `<option value="">${primera}</option>`+grupos.map(g=>`<option value="${g.id}">${esc(g.nombre)} (${esc(g.instructor)})</option>`).join('');
+}
+async function cargarAlumnos(){
+  alumnosAdm=await api('/api/admin/alumnos');
+  pintarAlumnos();
+  pintarSelectsPago();
+}
+function pintarAlumnos(){
+  const f=aFiltro.value;
+  const lista=f===''?alumnosAdm:f==='0'?alumnosAdm.filter(a=>a.grupoId==null):alumnosAdm.filter(a=>String(a.grupoId)===f);
+  aBody.innerHTML=lista.length?lista.map(a=>`<tr><td>${esc(a.nombre)}</td><td>${esc(a.cinturonActual)}</td><td>${esc(a.grupo||'Sin grupo')}</td><td>${esc(a.instructor||'—')}</td><td>${esc(a.telefono||'')}</td><td>${esc(a.username||'— sin cuenta —')}</td>
+    <td class="acts"><button onclick="editarAlumno(${a.id})">Editar</button><button class="danger" onclick="eliminarAlumno(${a.id})">Eliminar</button></td></tr>`).join(''):vacio(7);
+}
+function pintarSelectsGrupo(){
+  const prevF=aFiltro.value,prevG=aGrupo.value;
+  aFiltro.innerHTML='<option value="">Todos los grupos</option><option value="0">Sin grupo</option>'+grupos.map(g=>`<option value="${g.id}">${esc(g.nombre)}</option>`).join('');
+  aGrupo.innerHTML=opcionesGrupo('Sin grupo');
+  aFiltro.value=prevF;aGrupo.value=prevG;
+}
+function limpiarAlumno(){
+  aId.value=aNombre.value=aFecha.value=aCint.value=aTel.value=aDir.value=aEmer.value=aUser.value=aPass.value='';aGrupo.value='';
+  aTitulo.textContent='Nuevo alumno';aPassLbl.textContent='Contraseña (mín. 6)';
+}
+function editarAlumno(id){
+  const a=alumnosAdm.find(x=>x.id===id);if(!a)return;
+  aId.value=a.id;aNombre.value=a.nombre;aFecha.value=a.fechaNacimiento||'';aCint.value=a.cinturonActual||'';
+  aGrupo.value=a.grupoId==null?'':String(a.grupoId);aTel.value=a.telefono||'';aDir.value=a.direccion||'';aEmer.value=a.contactoEmergencia||'';
+  aUser.value=a.username||'';aPass.value='';
+  aTitulo.textContent='Editar alumno';aPassLbl.textContent='Nueva contraseña (vacío = no cambiar)';
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+async function guardarAlumno(){
+  const id=aId.value;
+  try{
+    await api(id?`/api/admin/alumnos/${id}`:'/api/admin/alumnos',{method:id?'PUT':'POST',body:JSON.stringify({
+      nombre:aNombre.value,fechaNacimiento:val(aFecha.value),cinturonActual:aCint.value,telefono:aTel.value,direccion:aDir.value,
+      contactoEmergencia:aEmer.value,grupoId:aGrupo.value?Number(aGrupo.value):null,username:aUser.value,password:aPass.value})});
+    msg('ma',id?'Alumno actualizado ✔':'Alumno creado ✔');limpiarAlumno();await recargar();
+  }catch(e){msg('ma',e.message,false);}
+}
+async function eliminarAlumno(id){
+  if(!confirm('¿Eliminar este alumno? Se borrarán también su cuenta, asistencias, exámenes y pagos. Esta acción no se puede deshacer.'))return;
+  try{await api(`/api/admin/alumnos/${id}`,{method:'DELETE'});msg('ma','Alumno eliminado ✔');await recargar();}
+  catch(e){msg('ma',e.message,false);}
+}
+
+// ===================== GRUPOS =====================
+async function cargarGrupos(){
+  grupos=await api('/api/admin/grupos');
+  gBody.innerHTML=grupos.length?grupos.map(g=>`<tr><td>${esc(g.nombre)}</td><td>${esc(g.horario||'')}</td><td>${esc(g.instructor)}</td><td>${esc(g.totalAlumnos)}</td>
+    <td class="acts"><button onclick="abrirGrupo(${g.id})">Alumnos</button><button class="sec" onclick="editarGrupo(${g.id})">Editar</button><button class="danger" onclick="eliminarGrupo(${g.id})">Eliminar</button></td></tr>`).join(''):vacio(5);
+  pintarSelectsGrupo();
+}
+function limpiarGrupo(){gId.value=gNombre.value=gHorario.value=gDesc.value=gInstr.value='';gTitulo.textContent='Nuevo grupo';}
+function editarGrupo(id){
+  const g=grupos.find(x=>x.id===id);if(!g)return;
+  gId.value=g.id;gNombre.value=g.nombre;gHorario.value=g.horario||'';gDesc.value=g.descripcion||'';gInstr.value=String(g.instructorId);
+  gTitulo.textContent='Editar grupo';window.scrollTo({top:0,behavior:'smooth'});
+}
+async function guardarGrupo(){
+  const id=gId.value;
+  try{
+    await api(id?`/api/admin/grupos/${id}`:'/api/admin/grupos',{method:id?'PUT':'POST',body:JSON.stringify({
+      nombre:gNombre.value,horario:gHorario.value,descripcion:gDesc.value,instructorId:gInstr.value?Number(gInstr.value):null})});
+    msg('mg',id?'Grupo actualizado ✔':'Grupo creado ✔');limpiarGrupo();await recargar();
+  }catch(e){msg('mg',e.message,false);}
+}
+async function eliminarGrupo(id){
+  if(!confirm('¿Eliminar este grupo? Sus clases pasarán a ser generales.'))return;
+  try{await api(`/api/admin/grupos/${id}`,{method:'DELETE'});msg('mg','Grupo eliminado ✔');
+    if(grupoAbierto===id){movCard.hidden=true;grupoAbierto=null;}await recargar();}
+  catch(e){msg('mg',e.message,false);}
+}
+// Panel de alumnos de un grupo + mover alumnos a otro grupo
+async function abrirGrupo(id){
+  grupoAbierto=id;
+  try{
+    const g=grupos.find(x=>x.id===id);
+    const als=await api(`/api/admin/grupos/${id}/alumnos`);
+    movTitulo.textContent='Alumnos de '+g.nombre;
+    movLista.innerHTML=als.length?als.map(a=>`<label><input type="checkbox" value="${a.id}"> ${esc(a.nombre)} (${esc(a.cinturonActual)})</label>`).join(''):'<span style="color:#6b7280">Este grupo no tiene alumnos</span>';
+    movDestino.innerHTML='<option value="">— Seleccione grupo destino —</option>'+grupos.filter(x=>x.id!==id).map(x=>`<option value="${x.id}">${esc(x.nombre)} (${esc(x.instructor)})</option>`).join('');
+    msg('mm','',true);movCard.hidden=false;movCard.scrollIntoView({behavior:'smooth'});
+  }catch(e){msg('mg',e.message,false);}
+}
+async function moverSeleccionados(){
+  const ids=[...document.querySelectorAll('#movLista input:checked')].map(x=>Number(x.value));
+  if(!ids.length){msg('mm','Seleccione al menos un alumno',false);return;}
+  if(!movDestino.value){msg('mm','Seleccione el grupo destino',false);return;}
+  try{
+    await api(`/api/admin/grupos/${movDestino.value}/mover-alumnos`,{method:'POST',body:JSON.stringify({alumnoIds:ids})});
+    await recargar();await abrirGrupo(grupoAbierto);msg('mm',`${ids.length} alumno(s) movido(s) ✔`);
+  }catch(e){msg('mm',e.message,false);}
+}
+
+// ===================== PAGOS =====================
+const money=v=>'$'+Number(v).toLocaleString('es-CO');
+pMes.innerHTML=MESES.slice(1).map((m,i)=>`<option value="${i+1}">${m}</option>`).join('');
+function pintarSelectsPago(){
+  const prevA=pAlumno.value,prevF=pFiltro.value;
+  const ops=alumnosAdm.map(a=>`<option value="${a.id}">${esc(a.nombre)}${a.grupo?' · '+esc(a.grupo):''}</option>`).join('');
+  pAlumno.innerHTML='<option value="">— Seleccione alumno —</option>'+ops;
+  pFiltro.innerHTML='<option value="">Todos los alumnos</option>'+ops;
+  pAlumno.value=prevA;pFiltro.value=prevF;
+}
+async function cargarPagos(){
+  pagosAdm=await api('/api/admin/pagos'+(pFiltro.value?`?alumnoId=${pFiltro.value}`:''));
+  pBody.innerHTML=pagosAdm.length?pagosAdm.map(p=>`<tr><td>${esc(p.alumno)}</td><td>${esc(p.grupo||'Sin grupo')}</td><td>${esc(MESES[p.mes])} ${esc(p.anio)}</td><td>${esc(money(p.monto))}</td><td>${esc(p.fechaVencimiento)}</td><td>${tag(p.estado)}</td>
+    <td class="acts"><button onclick="editarPago(${p.id})">Editar</button>${p.estado!=='AL_DIA'?`<button class="sec" onclick="marcarPagado(${p.id})">Marcar pagado</button>`:''}<button class="danger" onclick="eliminarPago(${p.id})">Eliminar</button></td></tr>`).join(''):vacio(7);
+}
+function limpiarPago(){
+  const hoy=new Date();
+  pId.value=pAlumno.value=pMonto.value=pVence.value='';pMes.value=String(hoy.getMonth()+1);pAnio.value=hoy.getFullYear();pEstado.value='PENDIENTE';
+  pTitulo.textContent='Nueva mensualidad';
+}
+function editarPago(id){
+  const p=pagosAdm.find(x=>x.id===id);if(!p)return;
+  pId.value=p.id;pAlumno.value=String(p.alumnoId);pMes.value=String(p.mes);pAnio.value=p.anio;pMonto.value=p.monto;
+  pVence.value=p.fechaVencimiento||'';pEstado.value=p.estado==='AL_DIA'?'AL_DIA':'PENDIENTE';   // VENCIDA se guarda como PENDIENTE
+  pTitulo.textContent='Editar mensualidad';window.scrollTo({top:0,behavior:'smooth'});
+}
+async function guardarPago(){
+  const id=pId.value;
+  try{
+    await api(id?`/api/admin/pagos/${id}`:'/api/admin/pagos',{method:id?'PUT':'POST',body:JSON.stringify({
+      alumnoId:pAlumno.value?Number(pAlumno.value):null,mes:Number(pMes.value),anio:pAnio.value?Number(pAnio.value):null,
+      monto:pMonto.value===''?null:Number(pMonto.value),fechaVencimiento:val(pVence.value),estado:pEstado.value})});
+    msg('mp',id?'Mensualidad actualizada ✔':'Mensualidad creada ✔');limpiarPago();await cargarPagos();
+  }catch(e){msg('mp',e.message,false);}
+}
+async function marcarPagado(id){
+  try{await api(`/api/admin/pagos/${id}/estado`,{method:'PATCH',body:JSON.stringify({estado:'AL_DIA'})});msg('mp','Mensualidad marcada como pagada ✔');await cargarPagos();}
+  catch(e){msg('mp',e.message,false);}
+}
+async function eliminarPago(id){
+  if(!confirm('¿Eliminar esta mensualidad? Esta acción no se puede deshacer.'))return;
+  try{await api(`/api/admin/pagos/${id}`,{method:'DELETE'});msg('mp','Mensualidad eliminada ✔');await cargarPagos();}
+  catch(e){msg('mp',e.message,false);}
+}
+
+// Orden de carga: instructores -> grupos -> alumnos -> pagos (cada lista alimenta a la siguiente)
+async function recargar(){await cargarInstructores();await cargarGrupos();await cargarAlumnos();await cargarPagos();}
+limpiarPago();
+recargar().catch(()=>{});
+</script></body></html>

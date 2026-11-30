@@ -8,6 +8,32 @@
     <div class="card"><h2>Mi cinturón actual</h2><div class="big" id="belt">-</div></div>
     <div class="card"><h2>Asistencia del mes</h2><div class="big" id="pct">-</div><div id="det" style="color:#6b7280"></div></div>
   </div>
+  <div class="card"><h2>Mi perfil</h2>
+    <p class="hint" style="margin:0 0 6px">Aquí puedes actualizar tus datos personales. El cinturón, el grupo, los pagos y los exámenes los gestiona tu instructor.</p>
+    <div class="row">
+      <div><label for="pfUser">Usuario</label><input id="pfUser" readonly></div>
+      <div><label for="pfBelt">Cinturón actual</label><input id="pfBelt" readonly></div>
+      <div><label for="pfGrupo">Mi grupo</label><input id="pfGrupo" readonly></div>
+    </div>
+    <div class="row">
+      <div><label for="pfNombre">Nombre completo</label><input id="pfNombre" maxlength="100" autocomplete="name"></div>
+      <div><label for="pfFecha">Fecha de nacimiento</label><input id="pfFecha" type="date"></div>
+      <div><label for="pfTel">Teléfono</label><input id="pfTel" maxlength="30" inputmode="tel" autocomplete="tel"></div>
+    </div>
+    <div class="row">
+      <div><label for="pfDir">Dirección</label><input id="pfDir" maxlength="150" autocomplete="street-address"></div>
+      <div><label for="pfEmer">Contacto de emergencia</label><input id="pfEmer" maxlength="120" placeholder="Nombre y teléfono"></div>
+    </div>
+    <hr class="sep">
+    <strong>Cambiar contraseña</strong> <span class="hint">(opcional: déjalo vacío para no cambiarla)</span>
+    <div class="row">
+      <div><label for="pfActual">Contraseña actual</label><input id="pfActual" type="password" autocomplete="current-password"></div>
+      <div><label for="pfNueva">Nueva contraseña (mín. 6)</label><input id="pfNueva" type="password" autocomplete="new-password" maxlength="72"></div>
+      <div><label for="pfConf">Confirmar nueva contraseña</label><input id="pfConf" type="password" autocomplete="new-password" maxlength="72"></div>
+    </div>
+    <div style="margin-top:12px"><button onclick="guardarPerfil()">Guardar cambios</button></div>
+    <div id="pfMsg" class="msg"></div>
+  </div>
   <div class="card"><h2>Próximos exámenes de grado</h2>
     <div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Cinturón aspirado</th></tr></thead><tbody id="prox"></tbody></table></div></div>
   <div class="card"><h2>Mi historial de cinturones</h2>
@@ -21,6 +47,30 @@
 <script>
 guard('ALUMNO');
 document.getElementById('who').textContent=localStorage.getItem('nombre');
+function pintarPerfil(p){
+  pfUser.value=p.username||'';pfBelt.value=p.cinturonActual||'';pfGrupo.value=p.grupo||'Sin grupo asignado';
+  pfNombre.value=p.nombre||'';pfFecha.value=p.fechaNacimiento||'';pfTel.value=p.telefono||'';
+  pfDir.value=p.direccion||'';pfEmer.value=p.contactoEmergencia||'';
+}
+async function cargarPerfil(){
+  try{pintarPerfil(await api('/api/alumnos/mi-perfil'));}catch(e){msg('pfMsg',e.message,false);}
+}
+async function guardarPerfil(){
+  const nueva=pfNueva.value;
+  if(nueva&&nueva!==pfConf.value){msg('pfMsg','La confirmación de la nueva contraseña no coincide',false);return;}
+  if(nueva&&!pfActual.value){msg('pfMsg','Escribe tu contraseña actual para cambiarla',false);return;}
+  try{
+    // Solo se envían datos personales: el backend ignora/no acepta cinturón, grupo, pagos ni exámenes
+    const p=await api('/api/alumnos/mi-perfil',{method:'PUT',body:JSON.stringify({
+      nombre:pfNombre.value,fechaNacimiento:pfFecha.value||null,telefono:pfTel.value,
+      direccion:pfDir.value,contactoEmergencia:pfEmer.value,passwordActual:pfActual.value,passwordNueva:nueva})});
+    pintarPerfil(p);
+    localStorage.setItem('nombre',p.nombre);document.getElementById('who').textContent=p.nombre;
+    pfActual.value=pfNueva.value=pfConf.value='';
+    msg('pfMsg',nueva?'Datos y contraseña actualizados ✔':'Datos actualizados ✔');
+  }catch(e){msg('pfMsg',e.message,false);}
+}
+cargarPerfil();
 const vacio=c=>`<tr><td colspan="${c}" style="color:#6b7280">Sin registros</td></tr>`;
 (async()=>{
   try{

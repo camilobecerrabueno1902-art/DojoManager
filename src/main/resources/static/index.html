@@ -19,7 +19,7 @@ async function login(){
     const d=await r.json();
     if(!r.ok)throw new Error(d.error||'No se pudo ingresar');
     localStorage.setItem('token',d.token);localStorage.setItem('rol',d.rol);localStorage.setItem('nombre',d.nombre);
-    location.href=d.rol==='INSTRUCTOR'?'/instructor.html':'/alumno.html';   // redirección por rol
+    location.href={INSTRUCTOR:'/instructor.html',ALUMNO:'/alumno.html',ADMIN:'/admin.html'}[d.rol]||'/index.html';   // redirección por rol
   }catch(e){msg('m',e.message,false);}
 }
 document.getElementById('btn').onclick=login;
